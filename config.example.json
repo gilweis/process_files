@@ -1,0 +1,5 @@
+{
+    "indir": "folder/indir",
+    "outdir": "folder/outdir",
+    "command": "python -m json.tool --sort-keys --indent 2"
+}
