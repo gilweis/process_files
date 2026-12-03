@@ -8,7 +8,13 @@ import sys
 from pathlib import Path
 
 from process_files import __version__
-from process_files.config import DEFAULT_CONFIG_FILE, ConfigError, build_config, load_config_file
+from process_files.config import (
+    DEFAULT_CONFIG_FILE,
+    DEFAULT_PATTERN,
+    ConfigError,
+    build_config,
+    load_config_file,
+)
 from process_files.processor import process_files
 
 DEFAULT_LOG_FILE = "process_files.log"
@@ -22,7 +28,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="process_files",
         description=(
-            "Run a command for every file found in an input directory. "
+            "Run a command for every matching file found in an input directory. "
             "Files processed successfully are moved to the output directory."
         ),
     )
@@ -35,6 +41,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--command",
         help="Command to run; the found filename is appended as the last argument",
+    )
+    parser.add_argument(
+        "--pattern", metavar="GLOB",
+        help=f"Glob pattern to match filenames (default: {DEFAULT_PATTERN})",
     )
     parser.add_argument(
         "--log", default=DEFAULT_LOG_FILE, help=f"Log file (default: {DEFAULT_LOG_FILE})"
@@ -78,7 +88,12 @@ def main(argv: list[str] | None = None) -> int:
         file_values = resolve_file_values(args.config)
         config = build_config(
             file_values,
-            {"indir": args.indir, "outdir": args.outdir, "command": args.command},
+            {
+                "indir": args.indir,
+                "outdir": args.outdir,
+                "command": args.command,
+                "pattern": args.pattern,
+            },
         )
     except ConfigError as exc:
         logger.error("%s", exc)

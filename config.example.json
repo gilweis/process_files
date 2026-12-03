@@ -1,5 +1,6 @@
 {
     "indir": "folder/indir",
     "outdir": "folder/outdir",
-    "command": "python -m json.tool --sort-keys --indent 2"
+    "command": "python -m json.tool --sort-keys --indent 2",
+    "pattern": "CVE-*.json"
 }

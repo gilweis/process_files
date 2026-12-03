@@ -63,6 +63,50 @@ def test_config_file(dirs, tmp_path):
     assert sorted(p.name for p in outdir.rglob("*.txt")) == ["good.txt", "good2.txt"]
 
 
+@pytest.mark.parametrize(
+    ("config_pattern", "cli_pattern"),
+    [(None, "CVE-*.json"), ("CVE-*.json", None), ("*.json", "CVE-*.json")],
+    ids=["cli", "config", "cli-overrides-config"],
+)
+def test_pattern_filters_filenames(tmp_path, config_pattern, cli_pattern):
+    """Glob matching in the CLI and config filters files at every depth."""
+    indir = tmp_path / "in"
+    outdir = tmp_path / "out"
+    subdir = indir / "sub"
+    subdir.mkdir(parents=True)
+    matches = [indir / "CVE-2026-1234.json", subdir / "CVE-2026-1235.json"]
+    nonmatches = [indir / "CVE-2026-1236.txt", subdir / "other.json"]
+    for path in matches + nonmatches:
+        path.touch()
+
+    config = {
+        "indir": str(indir),
+        "outdir": str(outdir),
+        "command": make_command("import sys; sys.exit(0)"),
+    }
+    if config_pattern is not None:
+        config["pattern"] = config_pattern
+    config_file = tmp_path / "cfg.json"
+    config_file.write_text(json.dumps(config), encoding="utf-8")
+    args = ["--config", str(config_file), "--log", str(tmp_path / "run.log")]
+    if cli_pattern is not None:
+        args.extend(["--pattern", cli_pattern])
+
+    assert main(args) == EXIT_OK
+    for path in matches:
+        assert (outdir / path.relative_to(indir)).is_file()
+        assert not path.exists()
+    assert all(path.is_file() for path in nonmatches)
+
+
+@pytest.mark.parametrize("pattern", ["", None, 123])
+def test_invalid_config_pattern(tmp_path, pattern):
+    """A supplied pattern must be a non-empty string."""
+    file_values = {"indir": str(tmp_path), "outdir": "o", "command": "c", "pattern": pattern}
+    with pytest.raises(ConfigError, match="'pattern' must be a non-empty string"):
+        build_config(file_values, {})
+
+
 def test_missing_settings_is_config_error(tmp_path, monkeypatch):
     """Missing required settings return the config error exit code."""
     monkeypatch.chdir(tmp_path)

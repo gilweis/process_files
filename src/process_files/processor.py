@@ -8,9 +8,10 @@ import shlex
 import shutil
 import subprocess
 from dataclasses import dataclass, field
+from fnmatch import fnmatch
 from pathlib import Path
 
-from process_files.config import Config
+from process_files.config import DEFAULT_PATTERN, Config
 
 logger = logging.getLogger(__name__)
 
@@ -36,12 +37,14 @@ def split_command(command: str) -> list[str]:
     return args
 
 
-def find_files(indir: Path, exclude: Path | None = None) -> list[Path]:
-    """Return all files under ``indir`` recursively, skipping anything inside ``exclude``."""
+def find_files(
+    indir: Path, exclude: Path | None = None, *, pattern: str = DEFAULT_PATTERN
+) -> list[Path]:
+    """Return files with matching names under ``indir``, skipping ``exclude``."""
     exclude_resolved = exclude.resolve() if exclude else None
     files = []
     for path in indir.rglob("*"):
-        if not path.is_file():
+        if not fnmatch(path.name, pattern) or not path.is_file():
             continue
         if exclude_resolved and path.resolve().is_relative_to(exclude_resolved):
             continue
@@ -79,10 +82,10 @@ def move_to_outdir(file_path: Path, indir: Path, outdir: Path) -> Path:
 
 
 def process_files(config: Config) -> ProcessResult:
-    """Process every file found in the configured input directory."""
+    """Process every matching file found in the configured input directory."""
     base_args = split_command(config.command)
     result = ProcessResult()
-    files = find_files(config.indir, exclude=config.outdir)
+    files = find_files(config.indir, exclude=config.outdir, pattern=config.pattern)
     logger.info("Found %d file(s) in %s", len(files), config.indir)
 
     for file_path in files:
